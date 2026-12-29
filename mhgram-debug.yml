@@ -1,0 +1,96 @@
+name: MHGram debug build
+
+# Manual only: run from Actions tab after the two secrets below are set.
+# Repository secrets needed (Settings -> Secrets and variables -> Actions):
+#   TELEGRAM_APP_ID    (number from my.telegram.org)
+#   TELEGRAM_APP_HASH  (hash from my.telegram.org, never share it in chat)
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Gradle Build (arm64-v8a, debug)
+    runs-on: ubuntu-latest
+    env:
+      CCACHE_COMPILERCHECK: "%compiler% -dumpmachine; %compiler% -dumpversion"
+      CCACHE_HARDLINK: "true"
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_MAXSIZE: "2G"
+      # Single ABI for the Tecno Spark 7: smaller APK, faster build.
+      # 32-bit ABIs are not supported by this codebase (Chaquopy).
+      NATIVE_TARGET: "arm64-v8a"
+    steps:
+      - name: Check Telegram secrets are set
+        env:
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+        run: |
+          if [ -z "$TELEGRAM_APP_ID" ] || [ -z "$TELEGRAM_APP_HASH" ]; then
+            echo "::error::TELEGRAM_APP_ID / TELEGRAM_APP_HASH secret set kora hoyni. Settings -> Secrets and variables -> Actions e giye age duita secret bosao."
+            exit 1
+          fi
+          echo "Telegram secrets paoa geche (value dekhano hocche na)."
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: recursive
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Set up Python for Chaquopy
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Point Chaquopy at that Python
+        run: echo "CHAQUOPY_BUILD_PYTHON=$(which python3.11 || which python)" >> $GITHUB_ENV
+      - name: Set up Ccache
+        uses: hendrikmuhs/ccache-action@v1.2.23
+        with:
+          key: android-ndk
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+      - name: Set up Android SDK Tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "build-tools;36.0.0 ndk;27.2.12479018 platforms;android-37.0"
+      - name: Install Native Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes nasm
+      - name: Configure Android SDK Path
+        run: |
+          echo "sdk.dir=${ANDROID_HOME}" >> local.properties
+      - name: Modify Gradle JVM Args
+        run: |
+          MEMORY_KB=$(awk '/MemTotal/ {print $2}' /proc/meminfo)
+          MEMORY_GB=$((MEMORY_KB / 1024 / 1024))
+          echo "Detected memory size: ${MEMORY_GB}GB"
+          if [ $MEMORY_GB -ge 12 ]; then
+            sed -i '/^org\.gradle\.jvmargs=/d' gradle.properties
+            echo "org.gradle.jvmargs=-Xmx8G -XX:MaxMetaspaceSize=2G -XX:+UseParallelGC -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" >> gradle.properties
+          fi
+      - name: Debug Build
+        env:
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+          COMMIT_ID: ${{ github.sha }}
+        run: |
+          export BUILD_TIMESTAMP=$(date +%s)
+          ./gradlew :TMessagesProj:assembleDebug
+      - name: Upload MHGram APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MHGram-debug
+          path: |
+            TMessagesProj/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
