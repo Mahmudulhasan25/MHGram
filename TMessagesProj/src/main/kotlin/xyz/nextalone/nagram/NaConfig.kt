@@ -1255,7 +1255,7 @@ object NaConfig {
         addConfig(
             "GroupedMessageMenu",
             ConfigItem.configTypeBool,
-            true
+            false
         )
     val autoUpdateChannel =
         addConfig(

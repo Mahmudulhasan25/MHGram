@@ -104,7 +104,7 @@ public class NekoConfig {
     public static ConfigItem showChangePermissions = addConfig("showChangePermissions", configTypeBool, false);
     public static ConfigItem showDeleteDownloadedFile = addConfig("showDeleteDownloadedFile", configTypeBool, true);
     public static ConfigItem showMessageDetails = addConfig("showMessageDetails", configTypeBool, false);
-    public static ConfigItem showTranslate = addConfig("showTranslate", configTypeBool, false);
+    public static ConfigItem showTranslate = addConfig("showTranslate", configTypeBool, true);
     public static ConfigItem showRepeat = addConfig("showRepeat", configTypeBool, false);
     public static ConfigItem showShareMessages = addConfig("showShareMessages", configTypeBool, false);
     public static ConfigItem showMessageHide = addConfig("showMessageHide", configTypeBool, false);
@@ -135,7 +135,7 @@ public class NekoConfig {
     public static ConfigItem customSavePath = addConfig("customSavePath", configTypeString, "exteraless");
 
     public static ConfigItem translationProvider = addConfig("translationProvider", configTypeInt, 1);
-    public static ConfigItem translateToLang = addConfig("TransToLang", configTypeString, ""); // "" -> translate to current language (MessageTrans.kt & Translator.kt)
+    public static ConfigItem translateToLang = addConfig("TransToLang", configTypeString, "bn"); // "" -> translate to current language (MessageTrans.kt & Translator.kt)
     public static ConfigItem translateInputLang = addConfig("TransInputToLang", configTypeString, "en");
     public static ConfigItem googleCloudTranslateKey = addConfig("GoogleCloudTransKey", configTypeString, "");
 
