@@ -76,7 +76,6 @@ if (nativeTarget == 'SKIP') {
 
 android {
     defaultConfig.applicationId = APP_PACKAGE
-    defaultConfig.resConfigs = ['en','bn']
 
     androidResources {
         localeFilters += [
