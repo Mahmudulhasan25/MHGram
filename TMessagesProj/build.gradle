@@ -76,6 +76,7 @@ if (nativeTarget == 'SKIP') {
 
 android {
     defaultConfig.applicationId = APP_PACKAGE
+    defaultConfig.resConfigs = ['en','bn']
 
     androidResources {
         localeFilters += [
@@ -248,8 +249,11 @@ android {
     buildTypes {
         debug {
             isDefault = true
-            debuggable = true
-            jniDebuggable = true
+            debuggable = false
+            jniDebuggable = false
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig = hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
         }
 
