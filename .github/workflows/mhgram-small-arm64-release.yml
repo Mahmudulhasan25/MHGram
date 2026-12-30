@@ -16,7 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      # TMessagesProj/build.gradle reads NATIVE_TARGET; default also builds x86_64.
       NATIVE_TARGET: arm64-v8a
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 2G
@@ -33,27 +32,68 @@ jobs:
           java-version: '21'
           cache: gradle
 
-      - name: Trim bundled UI locales (keep translation feature)
+      - name: Apply small-APK and UI changes (keep translation + premium icons)
         run: |
           python3 - <<'PY'
           import pathlib, re
+          root = pathlib.Path('TMessagesProj/src/main')
+          # 1) Trim bundled UI locales to en+bn. Message translation is not a UI
+          # locale: translator + ML Kit language-id deps are left untouched.
           p = pathlib.Path('TMessagesProj/build.gradle')
           s = p.read_text()
-          # Only bundled UI string resources are trimmed: keep English + Bengali.
-          # Message translation is NOT a UI locale: it is provided by the
-          # translator + ML Kit language-id dependencies below, which are
-          # intentionally left untouched so translation keeps working.
           s2, n = re.subn(r"localeFilters \+= \[.*?\]",
                           "localeFilters += ['en', 'bn']", s, flags=re.S)
           assert n == 1, 'localeFilters block not found'
           assert 'app.nekogram.translator:translator' in s2, 'translator dependency missing'
           assert 'com.google.mlkit:language-id' in s2, 'language-id dependency missing'
-          assert 'minifyEnabled true' in s2, 'release minify is not enabled'
-          assert 'shrinkResources true' in s2, 'release shrinkResources is not enabled'
+          assert re.search(r'minifyEnabled\s*=\s*true', s2), 'release minify not enabled'
+          assert re.search(r'shrinkResources\s*=\s*true', s2), 'release shrinkResources not enabled'
           p.write_text(s2)
-          print('Patched localeFilters to en+bn; translator dependencies preserved.')
+          print('Locales trimmed to en+bn; translation dependencies preserved.')
+          # 2) Settings: MHGram Preferences old red icon -> golden MH icon.
+          sp = root / 'java/org/telegram/ui/SettingsActivity.java'
+          st = sp.read_text()
+          assert 'exteraless_icon_tile' in st, 'old preferences icon not found in SettingsActivity'
+          st = st.replace('R.drawable.exteraless_icon_tile', 'R.drawable.ic_mhgram_gold')
+          st, cn = re.subn(r'0xFF993C38,\s*0xFF993C38', '0xFFD4AF37, 0xFFB8860B', st, count=1)
+          print('Settings icon replaced; red tile colors replaced:', cn)
+          sp.write_text(st)
+          assert (root / 'res/drawable/ic_mhgram_gold.xml').exists(), 'golden MH drawable missing'
+          # 3) Chats screen title: "exteraless" -> "MHGram" (quoted UI text only,
+          # never package/import names containing exteraless).
+          changed = []
+          for f in root.rglob('*'):
+              if f.suffix not in ('.java', '.kt', '.xml') or not f.is_file():
+                  continue
+              t = f.read_text(errors='ignore')
+              t2 = t.replace('"exteraless"', '"MHGram"').replace('>exteraless<', '>MHGram<')
+              if t2 != t:
+                  f.write_text(t2); changed.append(str(f))
+          print('Chats title exteraless -> MHGram in:', changed)
+          if not changed:
+              for f in root.rglob('*.java'):
+                  for i, line in enumerate(f.read_text(errors='ignore').splitlines(), 1):
+                      if 'exteraless' in line.lower() and ('title' in line.lower() or 'settext' in line.lower()):
+                          print('candidate:', f, i, line.strip()[:200])
+          assert changed, 'quoted exteraless title not found'
+          # 4) Premium badge/icon resources must survive shrinkResources.
+          keep = root / 'res/raw/keep.xml'
+          keep.parent.mkdir(parents=True, exist_ok=True)
+          rule = '@drawable/*premium*,@mipmap/*premium*,@drawable/ic_mhgram_gold'
+          if keep.exists():
+              kt = keep.read_text()
+              if '*premium*' not in kt:
+                  kt = kt.replace('tools:keep="', 'tools:keep="' + rule + ',', 1)
+                  keep.write_text(kt)
+          else:
+              keep.write_text('<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<resources xmlns:tools="http://schemas.android.com/tools" '
+                  'tools:keep="' + rule + '" />\n')
+          print('Premium keep rule:', keep.read_text().strip())
           PY
-          grep -n "localeFilters\|translator\|language-id\|minifyEnabled\|shrinkResources" TMessagesProj/build.gradle
+          grep -rn "ic_mhgram_gold" TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+          grep -rn '"MHGram"' TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java || true
+          find TMessagesProj/src/main/res -iname '*premium*' | head -n 50
 
       - name: Write local.properties and keystore
         env:
@@ -68,7 +108,7 @@ jobs:
       - name: Build release APK
         run: ./gradlew assembleRelease --stacktrace
 
-      - name: Verify APK (ABI, locales, translation, size)
+      - name: Verify APK (ABI, locales, translation, premium, size)
         run: |
           set -euo pipefail
           APK=$(find TMessagesProj/build/outputs/apk/release -name '*.apk' | head -n 1)
@@ -90,16 +130,20 @@ jobs:
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -n 1)
           echo '--- aapt badging (package/native-code/locales) ---'
           "$AAPT" dump badging "$APK" | grep -E "^package:|^native-code:|^locales:" || true
+          echo '--- Premium + golden MH resources in APK ---'
+          "$AAPT" dump resources "$APK" | grep -iE 'premium|ic_mhgram_gold' | head -n 80 || true
           echo '--- Translation evidence in R8 mapping ---'
           MAPPING=TMessagesProj/build/outputs/mapping/release/mapping.txt
           if [ -f "$MAPPING" ]; then grep -i -m 10 'translat' "$MAPPING" || echo 'no translat* name in mapping (may be obfuscated)'; fi
           {
             echo '## MHGram small arm64 release APK'
-            echo "- File: MHGram-small-arm64-v8a-release.apk"
+            echo '- File: MHGram-small-arm64-v8a-release.apk'
             echo "- Size: $BYTES bytes"
             echo '- ABI: arm64-v8a only (verified, no armeabi-v7a/x86/x86_64 libs)'
             echo '- Release build with minifyEnabled + shrinkResources'
-            echo '- Bundled UI locales: en + bn only; translator + ML Kit language-id dependencies kept, so message translation remains available'
+            echo '- Bundled UI locales: en + bn only; translator + ML Kit language-id kept, so message translation remains available'
+            echo '- Settings MHGram Preferences: golden MH icon; Chats title: MHGram'
+            echo '- Premium badge/icon resources kept from shrinkResources'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK artifact
