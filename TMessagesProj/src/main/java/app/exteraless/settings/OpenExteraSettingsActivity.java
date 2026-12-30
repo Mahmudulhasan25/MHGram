@@ -10,9 +10,7 @@ import android.view.ViewGroup;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCell;
-import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.RecyclerListView;
 
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
@@ -41,11 +39,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
     private int otherRow;
     private int categoriesDividerRow;
 
-    private int linksHeaderRow;
-    private int channelRow;
-    private int sourceRow;
-    private int linksDividerRow;
-
     @Override
     protected void updateRows() {
         super.updateRows();
@@ -62,10 +55,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
         otherRow = addRow("other");
         categoriesDividerRow = addRow();
 
-        linksHeaderRow = addRow("linksHeader");
-        channelRow = addRow("channel");
-        sourceRow = addRow("source");
-        linksDividerRow = addRow();
     }
 
     /**
@@ -187,11 +176,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
             presentFragment(new app.exteraless.plugins.ui.PluginsActivity());
         } else if (position == otherRow) {
             presentFragment(new OpenExteraOtherActivity());
-        } else if (position == channelRow) {
-            getMessagesController().openByUserName("exteraless", this, 1);
-        } else if (position == sourceRow) {
-            org.telegram.messenger.browser.Browser.openUrl(getParentActivity(),
-                    "https://github.com/exteraless/exteraless");
         }
     }
 
@@ -222,8 +206,6 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
                     HeaderCell cell = (HeaderCell) holder.itemView;
                     if (position == categoriesHeaderRow) {
                         cell.setText(getString(R.string.OpenExteraCategories));
-                    } else if (position == linksHeaderRow) {
-                        cell.setText(getString(R.string.OpenExteraLinks));
                     }
                     break;
                 }
@@ -243,25 +225,10 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndIcon(getString(R.string.OpenExteraPlugins), R.drawable.msg_plugins, true);
                     } else if (position == otherRow) {
                         cell.setTextAndIcon(getString(R.string.OpenExteraOther), R.drawable.msg_fave, false);
-                    } else if (position == channelRow) {
-                        cell.setTextAndValueAndIcon(getString(R.string.ProfileChannel),
-                                "@exteraless", R.drawable.msg_channel, true);
-                    } else if (position == sourceRow) {
-                        cell.setTextAndValueAndIcon(getString(R.string.OpenExteraSource),
-                                "GitHub", R.drawable.msg_language, false);
                     }
                     // ВАЖНО: только после setTextAndIcon* — они сбрасывают imageLeft в 16dp.
                     cell.setImageLeft(21);
                     cell.setOffsetFromImage(71);
-                    break;
-                }
-                case TYPE_INFO_PRIVACY: {
-                    TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    if (position == linksDividerRow) {
-                        cell.setText(null);
-                        cell.setBackground(Theme.getThemedDrawable(mContext,
-                                R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
-                    }
                     break;
                 }
             }
@@ -276,14 +243,12 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
         public int getItemViewType(int position) {
             if (position == aboutRow) {
                 return TYPE_ABOUT;
-            } else if (position == categoriesHeaderRow || position == linksHeaderRow) {
+            } else if (position == categoriesHeaderRow) {
                 return TYPE_HEADER;
             } else if (position == categoriesDividerRow) {
                 // Промежуток между секциями — тень фиксированной высоты. TextInfoPrivacyCell
                 // здесь держал высоту под подпись, которой нет, и оставлял пустое поле.
                 return TYPE_SHADOW;
-            } else if (position == linksDividerRow) {
-                return TYPE_INFO_PRIVACY;
             }
             return TYPE_TEXT;
         }
