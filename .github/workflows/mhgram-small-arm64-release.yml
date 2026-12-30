@@ -37,19 +37,19 @@ jobs:
           python3 - <<'PY'
           import pathlib, re
           root = pathlib.Path('TMessagesProj/src/main')
-          # 1) Trim bundled UI locales to en+bn. Message translation is not a UI
+          # 1) Trim bundled UI locales to en+bn+ru (ru keeps extera translation strings). Message translation is not a UI
           # locale: translator + ML Kit language-id deps are left untouched.
           p = pathlib.Path('TMessagesProj/build.gradle')
           s = p.read_text()
           s2, n = re.subn(r"localeFilters \+= \[.*?\]",
-                          "localeFilters += ['en', 'bn']", s, flags=re.S)
+                          "localeFilters += ['en', 'bn', 'ru']", s, flags=re.S)
           assert n == 1, 'localeFilters block not found'
           assert 'app.nekogram.translator:translator' in s2, 'translator dependency missing'
           assert 'com.google.mlkit:language-id' in s2, 'language-id dependency missing'
           assert re.search(r'minifyEnabled\s*=\s*true', s2), 'release minify not enabled'
           assert re.search(r'shrinkResources\s*=\s*true', s2), 'release shrinkResources not enabled'
           p.write_text(s2)
-          print('Locales trimmed to en+bn; translation dependencies preserved.')
+          print('Locales trimmed to en+bn+ru (ru keeps extera translation strings); translation dependencies preserved.')
           # 2) Settings: MHGram Preferences old red icon -> golden MH icon.
           sp = root / 'java/org/telegram/ui/SettingsActivity.java'
           st = sp.read_text()
@@ -141,7 +141,7 @@ jobs:
             echo "- Size: $BYTES bytes"
             echo '- ABI: arm64-v8a only (verified, no armeabi-v7a/x86/x86_64 libs)'
             echo '- Release build with minifyEnabled + shrinkResources'
-            echo '- Bundled UI locales: en + bn only; translator + ML Kit language-id kept, so message translation remains available'
+            echo '- Bundled UI locales: en + bn + ru only; translator + ML Kit language-id kept, so message translation remains available'
             echo '- Settings MHGram Preferences: golden MH icon; Chats title: MHGram'
             echo '- Premium badge/icon resources kept from shrinkResources'
           } >> "$GITHUB_STEP_SUMMARY"
