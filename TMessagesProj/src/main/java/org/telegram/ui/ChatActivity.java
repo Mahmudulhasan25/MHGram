@@ -52470,8 +52470,8 @@ public class ChatActivity extends BaseFragment implements
                             showTranslateLLM = false;
                         }
                         String fromLang = msg.messageOwner.originalLanguage;
-                        // check if language is restricted but don't detect language here to avoid extra delay
-                        if (fromLang != null && RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang)) {
+                        // MHGram: only hide Translate when message is already in target language (bn)
+                        if (fromLang != null && fromLang.equals(NekoConfig.translateToLang.String())) {
                             showTranslate = false;
                             showTranslateLLM = false;
                         }
@@ -52710,7 +52710,7 @@ public class ChatActivity extends BaseFragment implements
                         showTranslateLLM = false;
                     }
                     String fromLang = msg.messageOwner.originalLanguage;
-                    if (fromLang != null && RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(fromLang)) {
+                    if (fromLang != null && fromLang.equals(NekoConfig.translateToLang.String())) {
                         showTranslate = false;
                         showTranslateLLM = false;
                     }
