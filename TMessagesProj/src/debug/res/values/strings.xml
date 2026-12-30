@@ -2,4 +2,5 @@
 <resources>
     <string name="AppName">MHGram</string>
     <string name="NagramX">MHGram</string>
+    <string name="OpenExtera">MHGram</string>
 </resources>
